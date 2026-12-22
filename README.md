@@ -2,11 +2,14 @@
 
 **Turn a music track into a short, sourced radio interlude with a deliberately engineered speech pipeline.**
 
-EtherAI (Эфир AI, originally developed as NeuroRadio) combines music metadata, ranked evidence, constrained script generation and Russian speech preparation. The original application interleaves audio stories with music playback. This standalone edition packages the reusable backend stages and a small CLI with a fully offline example.
+EtherAI (Эфир AI, originally developed as NeuroRadio) combines music metadata, parallel fact retrieval, ranked evidence, constrained script generation and Russian speech preparation. The original application interleaves audio stories with music playback. Its backend retrieves material from MusicBrainz, multilingual Wikipedia, Wikidata and DuckDuckGo, verifies relevance to the current track, and prepares it for narration. This standalone edition packages reusable backend stages and a small CLI with a fully offline example.
 
 ```mermaid
 flowchart LR
-    M[Track metadata] --> F[Candidate reference facts]
+    M[Track identity] --> B[MusicBrainz metadata]
+    B --> F[Parallel evidence retrieval]
+    W[Wikipedia and Wikidata] --> F
+    D[DuckDuckGo Instant and web snippets] --> F
     F --> R[Relevance, interest and novelty ranking]
     R --> P[Voice persona and duration prompt]
     P --> L[LLM or fixture]
@@ -23,6 +26,7 @@ flowchart LR
 
 | Stage | Implementation | What it handles |
 | --- | --- | --- |
+| Source retrieval | `musicbrainz.ts`, production `fact-aggregator.ts` | Entity resolution, eight bounded concurrent retrieval branches, source-labelled raw snippets, incomplete-source recovery |
 | Evidence ranking | `fact-picker.ts`, `fact-ranking.ts`, `reference-fact-quality.ts` | Track/album/artist scope, wrong-entity collisions, fact novelty and interest |
 | Script generation | `prompts.ts`, `story-narrator.ts`, `story-length.ts`, `llm-openai-chat.ts` | Persona and target duration independent of provider; structured generation |
 | Script quality | `story-quality.ts`, `story-generate-loop.ts` | Fact anchors, incoherent endings, duplicated scripts, fabricated scenes, language leakage |
@@ -31,6 +35,20 @@ flowchart LR
 | Orchestration | `pipeline.ts` | Bounded two-attempt generation, stage timings, early rejection before paid synthesis |
 
 The heuristics are not factual proof or an acoustic evaluation. They constrain the reference and script, while human listening and independent validation remain necessary for phonetic and acting quality. The project keeps the selected fact, raw script, speech markup and output disposition visible so failures can be traced to a stage.
+
+## Production retrieval and provider integration
+
+| Source or provider | Role in the original backend |
+| --- | --- |
+| MusicBrainz | Recording and artist identity, metadata and separate track/artist annotation lookup |
+| Wikipedia and Wikidata | Multilingual track and artist context, structured entities, targeted article and lead-section retrieval |
+| DuckDuckGo | Instant Answer and HTML search snippets, targeted backstory search and rescue for sparse fact bundles |
+| Groq, Gemini, OpenRouter, local Ollama | Script generation and policy-dependent model routing; an evidence-bound LLM fact-hunt path can extract a candidate from retrieved snippets |
+| Yandex SpeechKit, Azure Speech, ElevenLabs, SaluteSpeech, Silero | Production TTS routing implementations with provider-specific input/voice options and readiness checks |
+
+The original aggregation path fans out eight requests or retrieval branches concurrently, applies branch-specific deadlines, then filters, deduplicates and ranks track and artist facts. When routine results are insufficient, it can attempt targeted indie-artist or backstory retrieval. An LLM-proposed fact must point to a retrieved snippet and a matching evidence quote before it can enter the script pipeline. The backend preserves source labels and reports missing or rejected evidence.
+
+The public starter includes MusicBrainz enrichment, fact selection/validation, a configurable chat-completions client and Yandex synthesis. Its default CLI accepts a supplied fact bundle; the full retrieval fanout and provider router belong to the original deployment. [Read the production integration notes](docs/retrieval-and-routing.md) for the architecture and configuration boundaries.
 
 ## Run offline
 
