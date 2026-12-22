@@ -1,0 +1,23 @@
+{
+  "name": "ether-ai-pipeline",
+  "version": "0.1.0",
+  "type": "module",
+  "private": true,
+  "description": "Grounded AI radio story pipeline with multilingual speech preparation",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc && node -e \"const fs=require('fs');fs.mkdirSync('dist/data',{recursive:true});fs.copyFileSync('src/data/solo-artist-grammar.json','dist/data/solo-artist-grammar.json')\"",
+    "demo": "npm run build && node dist/cli.js",
+    "test": "npm run build && node --test tests/*.test.mjs"
+  },
+  "dependencies": {
+    "node-fetch": "^3.3.2"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.3",
+    "@types/node": "^22.10.5"
+  },
+  "license": "MIT"
+}
